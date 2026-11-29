@@ -598,7 +598,9 @@ async function mirrorOnlineGetResponse(url: string, data: unknown): Promise<void
           !parsedUrl.searchParams.get('search') &&
           parsedUrl.searchParams.get('dueOnly') !== '1' &&
           parsedUrl.searchParams.get('todayOnly') !== '1' &&
-          !parsedUrl.searchParams.get('date');
+          !parsedUrl.searchParams.get('date') &&
+          !parsedUrl.searchParams.get('from') &&
+          !parsedUrl.searchParams.get('to');
 
         if (isUnfiltered && statusState.pendingCount === 0) {
           await idbClearAndPutMany<InvoiceSummary>('invoices', list, (existing) => existing.id < 0);
@@ -854,6 +856,8 @@ async function serveOfflineGet<T>(url: string): Promise<T> {
     const dueOnly = parsedUrl.searchParams.get('dueOnly') === '1';
     const todayOnly = parsedUrl.searchParams.get('todayOnly') === '1';
     const dateFilter = (parsedUrl.searchParams.get('date') || '').trim();
+    const fromFilter = (parsedUrl.searchParams.get('from') || '').trim();
+    const toFilter = (parsedUrl.searchParams.get('to') || '').trim();
     const todayStr = getTodayISO();
 
     let list = await getAllInvoicesLocal();
@@ -864,6 +868,13 @@ async function serveOfflineGet<T>(url: string): Promise<T> {
       list = list.filter((i) => extractDateOnly(i.created_at) === todayStr);
     } else if (dateFilter) {
       list = list.filter((i) => extractDateOnly(i.created_at) === dateFilter);
+    } else if (fromFilter || toFilter) {
+      list = list.filter((i) => {
+        const d = extractDateOnly(i.created_at);
+        if (fromFilter && d < fromFilter) return false;
+        if (toFilter && d > toFilter) return false;
+        return true;
+      });
     }
     if (search) {
       list = list.filter(

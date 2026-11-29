@@ -221,6 +221,8 @@ export interface LimsStore {
     dueOnly?: boolean;
     todayOnly?: boolean;
     date?: string;
+    from?: string;
+    to?: string;
     includeCommission: boolean;
   }): Promise<unknown[]>;
   searchPatients(q: string): Promise<unknown[]>;

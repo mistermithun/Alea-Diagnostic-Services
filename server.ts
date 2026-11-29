@@ -650,11 +650,15 @@ function registerRoutes(app: express.Express, store: LimsStore, port: number) {
       const dueOnly = req.query.dueOnly === '1';
       const todayOnly = req.query.todayOnly === '1';
       const date = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+      const from = typeof req.query.from === 'string' ? req.query.from.trim() : '';
+      const to = typeof req.query.to === 'string' ? req.query.to.trim() : '';
       const invoices = await store.listInvoices({
         search,
         dueOnly,
         todayOnly,
         date,
+        from,
+        to,
         includeCommission: isAdminRequest(req),
       });
       res.json({ invoices });

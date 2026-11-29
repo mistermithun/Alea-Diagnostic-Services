@@ -2665,6 +2665,8 @@ export class MongoLimsStore implements LimsStore {
     dueOnly?: boolean;
     todayOnly?: boolean;
     date?: string;
+    from?: string;
+    to?: string;
     includeCommission: boolean;
   }): Promise<unknown[]> {
     const todayStr = getTodayDateStr();
@@ -2675,6 +2677,11 @@ export class MongoLimsStore implements LimsStore {
       query.created_at = { $gte: todayStr, $lte: `${todayStr}\uffff` };
     } else if (filters.date) {
       query.created_at = { $gte: filters.date, $lte: `${filters.date}\uffff` };
+    } else if (filters.from || filters.to) {
+      const range: Record<string, string> = {};
+      if (filters.from) range.$gte = filters.from;
+      if (filters.to) range.$lte = `${filters.to}\uffff`;
+      query.created_at = range;
     }
 
     if (filters.search?.trim()) {

@@ -1494,6 +1494,8 @@ export class SqliteLimsStore implements LimsStore {
     dueOnly?: boolean;
     todayOnly?: boolean;
     date?: string;
+    from?: string;
+    to?: string;
     includeCommission: boolean;
   }): Promise<unknown[]> {
     const todayStr = getTodayDateStr();
@@ -1512,6 +1514,15 @@ export class SqliteLimsStore implements LimsStore {
     } else if (filters.date) {
       conditions.push(`substr(i.created_at, 1, 10) = ?`);
       params.push(filters.date);
+    } else if (filters.from || filters.to) {
+      if (filters.from) {
+        conditions.push(`substr(i.created_at, 1, 10) >= ?`);
+        params.push(filters.from);
+      }
+      if (filters.to) {
+        conditions.push(`substr(i.created_at, 1, 10) <= ?`);
+        params.push(filters.to);
+      }
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';

@@ -1146,7 +1146,7 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
         </form>
       ) : (
         /* Invoice Directory */
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-full sm:w-64 lg:w-72">
@@ -1269,24 +1269,25 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm border-collapse">
+            <table className="w-full text-[11.5px] border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
-                  <th className="py-2.5 pr-3 font-medium">Invoice / Date</th>
-                  <th className="py-2.5 pr-3 font-medium">Patient</th>
-                  <th className="py-2.5 pr-3 font-medium">Referred By</th>
-                  <th className="py-2.5 pr-3 font-medium">Tests</th>
-                  <th className="py-2.5 pr-3 font-medium text-right">Discount</th>
-                  <th className="py-2.5 pr-3 font-medium text-right">Net Bill</th>
-                  <th className="py-2.5 pr-3 font-medium text-right">Paid</th>
-                  <th className="py-2.5 pr-3 font-medium text-right">Due</th>
-                  <th className="py-2.5 font-medium text-right">Actions</th>
+                <tr className="border-b border-slate-200 text-left text-[10.5px] leading-tight text-slate-500">
+                  <th className="py-2 px-1.5 pl-0 font-semibold whitespace-nowrap">Invoice / Date</th>
+                  <th className="py-2 px-1.5 font-semibold">Patient</th>
+                  <th className="py-2 px-1.5 font-semibold">Referred By</th>
+                  <th className="py-2 px-1.5 font-semibold">Tests</th>
+                  <th className="py-2 px-1.5 font-semibold text-right whitespace-nowrap">Gross Bill</th>
+                  <th className="py-2 px-1.5 font-semibold text-right whitespace-nowrap">Discount</th>
+                  <th className="py-2 px-1.5 font-semibold text-right whitespace-nowrap">Net Bill</th>
+                  <th className="py-2 px-1.5 font-semibold text-right whitespace-nowrap">Paid</th>
+                  <th className="py-2 px-1.5 font-semibold text-right whitespace-nowrap">Due</th>
+                  <th className="py-2 px-1.5 pr-0 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {invoices.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-8 text-center text-sm text-slate-500">
+                    <td colSpan={10} className="py-8 text-center text-xs text-slate-500">
                       No matching invoices found.
                     </td>
                   </tr>
@@ -1300,29 +1301,33 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
                         ? Math.round(((inv.discount_amount / inv.subtotal) * 100) * 100) / 100
                         : 0;
                     return (
-                      <tr key={inv.id} className="hover:bg-slate-50">
-                        <td className="py-3 pr-3 font-mono tabular-nums text-xs">
-                          <div className="font-semibold text-slate-900">{inv.invoice_no}</div>
-                          <div className="text-slate-500">{formatDateTime(inv.created_at)}</div>
+                      <tr key={inv.id} className="hover:bg-slate-50 align-top">
+                        <td className="py-2.5 px-1.5 pl-0 font-mono tabular-nums text-[11px] whitespace-nowrap">
+                          <div className="font-semibold text-slate-900 leading-tight">{inv.invoice_no}</div>
+                          <div className="text-[10.5px] text-slate-500 mt-0.5">{formatDateTime(inv.created_at)}</div>
                         </td>
-                        <td className="py-3 pr-3">
-                          <div className="font-semibold text-slate-900">{inv.patient_name}</div>
-                          <div className="text-xs text-slate-500 tabular-nums">
+                        <td className="py-2.5 px-1.5 max-w-[165px]">
+                          <div className="font-semibold text-slate-900 leading-tight break-words">
+                            {inv.patient_name}
+                          </div>
+                          <div className="text-[10.5px] text-slate-500 tabular-nums leading-snug mt-0.5 break-words">
                             {inv.patient_uid} · {formatAge(inv.age_years, inv.age_months, inv.age_days)} · {inv.gender}
                             {inv.patient_mobile ? ` · ${inv.patient_mobile}` : ''}
                           </div>
                         </td>
-                        <td className="py-3 pr-3 text-xs text-slate-700">{inv.doctor_name || 'Self'}</td>
-                        <td className="py-3 pr-3 text-xs text-slate-700">
+                        <td className="py-2.5 px-1.5 max-w-[120px] text-[11px] text-slate-700 leading-snug break-words">
+                          {inv.doctor_name || 'Self'}
+                        </td>
+                        <td className="py-2.5 px-1.5 max-w-[205px] text-[11px] text-slate-700">
                           {inv.test_items && inv.test_items.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mb-1 max-w-[260px]">
+                            <div className="flex flex-wrap gap-1 mb-1">
                               {inv.test_items.map((t) => (
                                 <span
                                   key={t.id}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md bg-white border border-slate-200 text-slate-700"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-medium rounded bg-white border border-slate-200 text-slate-700"
                                 >
                                   <span
-                                    className={`w-1.5 h-1.5 rounded-full ${
+                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                       t.status === 'Ready'
                                         ? 'bg-emerald-500'
                                         : t.status === 'Verified'
@@ -1332,15 +1337,15 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
                                         : 'bg-slate-400'
                                     }`}
                                   />
-                                  <span className="truncate max-w-[130px]">{t.test_name}</span>
+                                  <span className="truncate max-w-[115px]">{t.test_name}</span>
                                 </span>
                               ))}
                             </div>
                           )}
-                          <div className="font-mono tabular-nums text-[11px] text-slate-500">
+                          <div className="font-mono tabular-nums text-[10.5px] text-slate-500">
                             {inv.ready_tests ?? 0}/{inv.total_tests ?? 0} Ready
                           </div>
-                          <div className="mt-1.5">
+                          <div className="mt-1">
                             <SampleTimerControl
                               compact
                               alignRight={false}
@@ -1352,11 +1357,14 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
                             />
                           </div>
                         </td>
-                        <td className="py-3 pr-3 text-right font-mono tabular-nums text-xs">
+                        <td className="py-2.5 px-1.5 text-right font-mono tabular-nums font-medium text-slate-800 whitespace-nowrap">
+                          {formatBDT(inv.subtotal ?? 0)}
+                        </td>
+                        <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-[11px] whitespace-nowrap">
                           {inv.discount_amount > 0 ? (
                             <div>
                               <div className="font-semibold text-amber-700">-{formatBDT(inv.discount_amount)}</div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-[10px] text-slate-500">
                                 {(inv.doctor_less_amount ?? 0) > 0 && (inv.flat_discount_amount ?? 0) > 0
                                   ? `Dr ${inv.doctor_less_percent ?? 0}% + Flat ${formatBDT(inv.flat_discount_amount ?? 0)}`
                                   : `${discPct}% off`}
@@ -1366,35 +1374,35 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
                             <span className="text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="py-3 pr-3 text-right font-mono tabular-nums font-medium">
+                        <td className="py-2.5 px-1.5 text-right font-mono tabular-nums font-semibold text-slate-900 whitespace-nowrap">
                           <div>{formatBDT(inv.net_total)}</div>
                           {Number(inv.adjustment_amount || 0) !== 0 && (
-                            <div className="text-[11px] font-semibold text-amber-700">
+                            <div className="text-[10px] font-semibold text-amber-700">
                               Adj: {Number(inv.adjustment_amount) > 0 ? `-${formatBDT(inv.adjustment_amount)}` : `+${formatBDT(Math.abs(Number(inv.adjustment_amount)))}`}
                             </div>
                           )}
                         </td>
-                        <td className="py-3 pr-3 text-right font-mono tabular-nums text-emerald-700">
+                        <td className="py-2.5 px-1.5 text-right font-mono tabular-nums font-medium text-emerald-700 whitespace-nowrap">
                           {formatBDT(inv.paid_amount)}
                         </td>
-                        <td className="py-3 pr-3 text-right font-mono tabular-nums font-semibold text-red-700">
+                        <td className="py-2.5 px-1.5 text-right font-mono tabular-nums font-semibold text-red-700 whitespace-nowrap">
                           {inv.due_amount > 0 ? formatBDT(inv.due_amount) : '—'}
                         </td>
-                        <td className="py-3 text-right">
-                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        <td className="py-2.5 px-1.5 pr-0 text-right min-w-[190px]">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1">
                             <button
                               type="button"
                               onClick={() => {
                                 setListBanner('');
                                 setDuePaymentInvoiceId(inv.id);
                               }}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md border whitespace-nowrap shrink-0 ${
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded border whitespace-nowrap shrink-0 cursor-pointer ${
                                 inv.due_amount > 0
                                   ? 'text-emerald-800 bg-emerald-50 border-emerald-300 hover:bg-emerald-100'
                                   : 'text-slate-700 bg-white border-slate-300 hover:bg-slate-100'
                               }`}
                             >
-                              <CreditCard className="w-3.5 h-3.5" />
+                              <CreditCard className="w-3 h-3" />
                               {inv.due_amount > 0 ? 'Pay Due' : 'Ledger'}
                             </button>
                             {isAdmin && (
@@ -1405,9 +1413,9 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
                                   setAdjustBillInvoiceId(inv.id);
                                 }}
                                 title="Adjust or reduce net bill (Admin only)"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-300 rounded-md hover:bg-amber-100 whitespace-nowrap shrink-0"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-300 rounded hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
                               >
-                                <ShieldCheck className="w-3.5 h-3.5" />
+                                <ShieldCheck className="w-3 h-3" />
                                 Adjust Bill
                               </button>
                             )}
@@ -1418,26 +1426,26 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
                                   setListBanner('');
                                   setEditingInvoiceId(inv.id);
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-800 bg-slate-100 border border-slate-300 rounded-md hover:bg-slate-200 whitespace-nowrap shrink-0"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-slate-800 bg-slate-100 border border-slate-300 rounded hover:bg-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
                               >
-                                <Edit3 className="w-3.5 h-3.5" />
+                                <Edit3 className="w-3 h-3" />
                                 Edit / Add Test
                               </button>
                             )}
                             <button
                               type="button"
                               onClick={() => onOpenReceipt(inv.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 border border-slate-300 rounded-md hover:bg-slate-100 whitespace-nowrap shrink-0"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-slate-700 border border-slate-300 rounded hover:bg-slate-100 whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              <Printer className="w-3.5 h-3.5" />
+                              <Printer className="w-3 h-3" />
                               Receipt
                             </button>
                             <button
                               type="button"
                               onClick={() => onOpenReport(inv.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-teal-700 border border-teal-300 bg-teal-50 rounded-md hover:bg-teal-100 whitespace-nowrap shrink-0"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-teal-700 border border-teal-300 bg-teal-50 rounded hover:bg-teal-100 whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              <FileText className="w-3.5 h-3.5" />
+                              <FileText className="w-3 h-3" />
                               Report
                             </button>
                             {isAdmin && (
@@ -1448,9 +1456,9 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
                                   setDeletingInvoice(inv);
                                 }}
                                 title="Delete patient record (Admin only)"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 transition-colors whitespace-nowrap shrink-0"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-red-700 bg-red-50 border border-red-200 rounded hover:bg-red-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3 h-3" />
                                 Delete
                               </button>
                             )}

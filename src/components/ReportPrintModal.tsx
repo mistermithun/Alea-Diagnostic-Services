@@ -479,39 +479,47 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
       {printMode === 'pos80' && selectedTests.length > 0 ? (
         <div className="w-full flex justify-center print:block">
           <article className="w-[80mm] max-w-full bg-white border border-slate-300 rounded-lg p-[4mm] text-black font-sans print-pure-black print-thermal-report">
-            {/* Diagnostic Center Name */}
-            <header className="text-center border-b border-black pb-1.5">
-              <h1 className="text-[13px] font-bold uppercase tracking-tight leading-tight text-black">
+            {/* Diagnostic Center Logo & Name */}
+            <header className="text-center border-b-2 border-black pb-2">
+              <BrandLogo
+                surface="print"
+                className="h-11 w-auto mx-auto mb-1.5 print:contrast-125"
+              />
+              <h1 className="text-[16px] font-extrabold uppercase tracking-tight leading-snug text-black">
                 {settings.lab_name}
               </h1>
             </header>
 
             {/* Essential Patient & Report Info */}
-            <section className="py-1.5 border-b border-dashed border-black text-[10.5px] leading-snug space-y-0.5">
+            <section className="py-2 border-b border-dashed border-black text-[12.5px] leading-snug space-y-1 font-medium text-black">
               <div className="flex justify-between gap-2">
-                <span className="font-semibold shrink-0">Patient:</span>
-                <span className="font-bold text-right break-words">{invoice.patient_name}</span>
+                <span className="font-bold shrink-0">Patient:</span>
+                <span className="font-extrabold text-right break-words min-w-0">
+                  {invoice.patient_name}
+                </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="font-semibold shrink-0">Age:</span>
-                <span className="tabular-nums text-right">
+                <span className="font-bold shrink-0">Age:</span>
+                <span className="font-semibold tabular-nums text-right min-w-0">
                   {formatAge(invoice.age_years, invoice.age_months, invoice.age_days)} / {invoice.gender}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="font-semibold shrink-0">Referred By:</span>
-                <span className="text-right break-words">{invoice.doctor_name || 'Self'}</span>
+                <span className="font-bold shrink-0">Referred By:</span>
+                <span className="font-semibold text-right break-words min-w-0">
+                  {invoice.doctor_name || 'Self'}
+                </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="font-semibold shrink-0">Report Date:</span>
-                <span className="font-mono tabular-nums text-right">
+                <span className="font-bold shrink-0">Report Date:</span>
+                <span className="font-mono text-[11.5px] font-bold tabular-nums text-right min-w-0">
                   {formatDateTime(primaryReportedAt)}
                 </span>
               </div>
             </section>
 
             {/* Test Results */}
-            <section className="py-1.5 space-y-2.5">
+            <section className="py-2 space-y-3">
               {selectedTests.map((test) => {
                 const isCbc = isCbcTest(test);
                 const isUrine = isUrineReTest(test);
@@ -527,10 +535,10 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
 
                 return (
                   <div key={test.id} className="space-y-1">
-                    <div className="text-[11px] font-bold uppercase tracking-tight border-b border-black pb-0.5 text-black">
+                    <div className="text-[14px] font-extrabold uppercase tracking-tight border-b-2 border-black pb-1 text-black">
                       {test.test_name}
                     </div>
-                    <div className="divide-y divide-dotted divide-black/40">
+                    <div className="divide-y divide-dotted divide-black/50">
                       {orderedRows.map(({ row: r, section }) => {
                         const showSection = Boolean(section && section !== lastSection);
                         if (section) lastSection = section;
@@ -549,25 +557,25 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
                         return (
                           <React.Fragment key={rowKey}>
                             {showSection && (
-                              <div className="pt-1 pb-0.5 text-[9.5px] font-bold uppercase tracking-wide text-black border-b border-black/50">
+                              <div className="pt-1.5 pb-0.5 text-[11.5px] font-extrabold uppercase tracking-wide text-black border-b border-black/60">
                                 {section}
                               </div>
                             )}
-                            <div className="py-1 print-row-avoid">
-                              <div className="flex items-baseline justify-between gap-2 text-[10.5px] leading-tight">
-                                <span className="font-medium text-black break-words min-w-0">
+                            <div className="py-1.5 print-row-avoid">
+                              <div className="flex items-baseline justify-between gap-2 text-[13px] leading-snug">
+                                <span className="font-semibold text-black break-words min-w-0 flex-1">
                                   {r.parameter_name}
                                 </span>
-                                <span className="font-bold tabular-nums text-black shrink-0 text-right">
+                                <span className="font-extrabold tabular-nums text-black shrink-0 max-w-[52%] text-right break-words">
                                   {displayVal}
                                   {unitText ? (
-                                    <span className="ml-1 font-normal text-[9.5px]">{unitText}</span>
+                                    <span className="ml-1 font-semibold text-[11.5px]">{unitText}</span>
                                   ) : null}
                                   {isAbnormal ? ' *' : ''}
                                 </span>
                               </div>
                               {normalText && normalText !== '—' && (
-                                <div className="text-[9px] text-black leading-tight tabular-nums whitespace-pre-line pl-1 mt-0.5">
+                                <div className="text-[11px] font-semibold text-black leading-snug tabular-nums whitespace-pre-line pl-1 mt-0.5">
                                   Normal: {normalText}
                                 </div>
                               )}
@@ -583,13 +591,13 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
 
             {/* Bottom QR Code */}
             {qrSvgDataUrl && (
-              <footer className="mt-2 pt-2 border-t border-dashed border-black flex flex-col items-center justify-center text-center print-keep-intact">
+              <footer className="mt-2 pt-2.5 border-t border-dashed border-black flex flex-col items-center justify-center text-center print-keep-intact">
                 <img
                   src={qrSvgDataUrl}
                   alt={`QR Code for ${invoice.patient_uid}`}
-                  className="w-[82px] h-[82px] block"
+                  className="w-[96px] h-[96px] block"
                 />
-                <span className="mt-1 text-[9.5px] font-bold uppercase tracking-wider text-black">
+                <span className="mt-1.5 text-[12px] font-extrabold uppercase tracking-wider text-black">
                   SCAN FOR REPORT
                 </span>
               </footer>

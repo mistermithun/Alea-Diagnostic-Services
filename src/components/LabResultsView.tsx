@@ -5,6 +5,7 @@ import {
   ChevronRight,
   FileText,
   FlaskConical,
+  ReceiptText,
   Save,
   Search,
 } from 'lucide-react';
@@ -17,7 +18,7 @@ import { SampleTimerControl } from './SampleTimerControl.tsx';
 
 interface LabResultsViewProps {
   settings: LabSettings;
-  onOpenReport: (invoiceId: number, focusTestId?: number) => void;
+  onOpenReport: (invoiceId: number, focusTestId?: number, printMode?: 'a4' | 'pos80') => void;
   targetPatient?: { invoiceId: number; testName?: string; nonce: number } | null;
 }
 
@@ -674,7 +675,8 @@ export const LabResultsView: React.FC<LabResultsViewProps> = ({
 
   const handleSave = async (
     statusOverride?: LabQueueItem['status'],
-    actionAfter: 'none' | 'next' | 'print' = 'none'
+    actionAfter: 'none' | 'next' | 'print' = 'none',
+    openPrintMode: 'a4' | 'pos80' = 'a4'
   ) => {
     if (!selectedItem || !activeDraft) return;
     const targetStatus = statusOverride || nextStatus;
@@ -822,7 +824,7 @@ export const LabResultsView: React.FC<LabResultsViewProps> = ({
 
       if (actionAfter === 'print') {
         setMessage(`Saved ${selectedItem.test_name} (${res.item.status}).`);
-        onOpenReport(selectedItem.invoice_id);
+        onOpenReport(selectedItem.invoice_id, undefined, openPrintMode);
       } else if (actionAfter === 'next' && nextSubTest) {
         setMessage(
           `Saved ${selectedItem.test_name} (${res.item.status}) — moved to ${nextSubTest.test_name}.`
@@ -836,6 +838,15 @@ export const LabResultsView: React.FC<LabResultsViewProps> = ({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleHeaderPos80Print = async () => {
+    if (!patientHeader) return;
+    if (selectedItem && activeDraft) {
+      await handleSave('Ready', 'print', 'pos80');
+      return;
+    }
+    onOpenReport(patientHeader.invoice_id, undefined, 'pos80');
   };
 
   const handleHeaderPrintCombined = async () => {
@@ -1083,23 +1094,40 @@ export const LabResultsView: React.FC<LabResultsViewProps> = ({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <SampleTimerControl
-                    invoiceId={patientHeader.invoice_id}
-                    invoiceNo={patientHeader.invoice_no}
-                    patientUid={patientHeader.patient_uid}
-                    patientName={patientHeader.patient_name}
-                    tests={subTests}
-                    defaultTestName={selectedItem?.test_name}
-                  />
+                <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SampleTimerControl
+                      invoiceId={patientHeader.invoice_id}
+                      invoiceNo={patientHeader.invoice_no}
+                      patientUid={patientHeader.patient_uid}
+                      patientName={patientHeader.patient_name}
+                      tests={subTests}
+                      defaultTestName={selectedItem?.test_name}
+                    />
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={handleHeaderPrintCombined}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      Print Combined A4 Report
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    disabled={saving}
-                    onClick={handleHeaderPrintCombined}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 disabled:opacity-50 whitespace-nowrap shrink-0"
+                    disabled={
+                      saving ||
+                      loadingSubTest ||
+                      (Boolean(selectedItem && activeDraft) &&
+                        differentialSummary.hasDifferential &&
+                        !differentialSummary.isValid100)
+                    }
+                    onClick={handleHeaderPos80Print}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-navy bg-white border border-brand-navy/35 rounded-lg hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-end"
                   >
-                    <FileText className="w-3.5 h-3.5" />
-                    Print Combined A4 Report
+                    <ReceiptText className="w-3.5 h-3.5 text-brand-cyan" />
+                    80mm Print Report
                   </button>
                 </div>
               </div>

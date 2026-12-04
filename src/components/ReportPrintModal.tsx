@@ -31,6 +31,7 @@ interface ReportPrintModalProps {
   settings: LabSettings;
   publicBaseUrl?: string;
   focusTestId?: number | null;
+  initialPrintMode?: 'a4' | 'pos80';
   portalMode?: boolean;
   inlinePageMode?: boolean;
   onViewAllArchive?: () => void;
@@ -85,6 +86,7 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
   settings,
   publicBaseUrl,
   focusTestId,
+  initialPrintMode = 'a4',
   portalMode = false,
   inlinePageMode = false,
   onViewAllArchive,
@@ -92,7 +94,7 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
 }) => {
   const [selectedTestIds, setSelectedTestIds] = useState<number[]>([]);
   const [blankConsultantOverride, setBlankConsultantOverride] = useState<boolean>(false);
-  const [printMode, setPrintMode] = useState<'a4' | 'pos80'>('a4');
+  const [printMode, setPrintMode] = useState<'a4' | 'pos80'>(initialPrintMode);
   const [qrSvgDataUrl, setQrSvgDataUrl] = useState<string>('');
   const [exportingPdf, setExportingPdf] = useState<boolean>(false);
   const [pdfNotice, setPdfNotice] = useState<string>('');
@@ -103,7 +105,7 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
 
   useEffect(() => {
     setPdfNotice('');
-    setPrintMode('a4');
+    setPrintMode(initialPrintMode);
     if (!data) {
       setSelectedTestIds([]);
       setBlankConsultantOverride(false);
@@ -115,7 +117,7 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
       setSelectedTestIds(data.tests.map((t) => t.id));
     }
     setBlankConsultantOverride(false);
-  }, [data, focusTestId]);
+  }, [data, focusTestId, initialPrintMode]);
 
   const selectedTests = useMemo<InvoiceTestItem[]>(() => {
     if (!data) return [];
@@ -223,7 +225,6 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
     document.title = `${invoice.invoice_no}_${safeName}_POS_Report`;
     const restoreAfterPrint = () => {
       document.title = prevTitle;
-      setPrintMode('a4');
     };
     window.addEventListener('afterprint', restoreAfterPrint, { once: true });
     window.print();
@@ -301,7 +302,7 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {!portalMode && (
+            {!portalMode && printMode !== 'pos80' && (
               <button
                 type="button"
                 onClick={() => setBlankConsultantOverride((v) => !v)}
@@ -333,28 +334,31 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
               <Download className="w-4 h-4" />
               {exportingPdf ? 'Generating PDF...' : 'Download PDF'}
             </button>
-            <button
-              type="button"
-              disabled={selectedTests.length === 0}
-              onClick={handlePrintReport}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand-navy rounded-lg hover:bg-brand-navy-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              {tests.length > 1
-                ? `Print Combined Report (${selectedTests.length} ${
-                    selectedTests.length === 1 ? 'Test' : 'Tests'
-                  })`
-                : 'Print Report'}
-            </button>
-            <button
-              type="button"
-              disabled={selectedTests.length === 0}
-              onClick={handlePos80Print}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-brand-navy bg-white border border-brand-navy/35 rounded-lg hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <ReceiptText className="w-4 h-4 text-brand-cyan" />
-              80mm POS Print
-            </button>
+            {printMode === 'pos80' ? (
+              <button
+                type="button"
+                disabled={selectedTests.length === 0}
+                onClick={handlePos80Print}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand-navy rounded-lg hover:bg-brand-navy-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ReceiptText className="w-4 h-4" />
+                Print 80mm Report
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={selectedTests.length === 0}
+                onClick={handlePrintReport}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand-navy rounded-lg hover:bg-brand-navy-dark disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                {tests.length > 1
+                  ? `Print Combined Report (${selectedTests.length} ${
+                      selectedTests.length === 1 ? 'Test' : 'Tests'
+                    })`
+                  : 'Print Report'}
+              </button>
+            )}
             {!inlinePageMode && (
               <button
                 type="button"

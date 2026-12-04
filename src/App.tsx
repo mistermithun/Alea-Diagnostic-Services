@@ -270,7 +270,11 @@ export default function App() {
   });
 
   const [receiptModalData, setReceiptModalData] = useState<FullInvoice | null>(null);
-  const [reportModalData, setReportModalData] = useState<{ data: FullInvoice; focusTestId?: number } | null>(null);
+  const [reportModalData, setReportModalData] = useState<{
+    data: FullInvoice;
+    focusTestId?: number;
+    printMode?: 'a4' | 'pos80';
+  } | null>(null);
   const [labTargetPatient, setLabTargetPatient] = useState<{
     invoiceId: number;
     testName?: string;
@@ -618,10 +622,14 @@ export default function App() {
     }
   };
 
-  const handleOpenReport = async (invoiceId: number, focusTestId?: number) => {
+  const handleOpenReport = async (
+    invoiceId: number,
+    focusTestId?: number,
+    printMode?: 'a4' | 'pos80'
+  ) => {
     try {
       const full = await apiFetch<FullInvoice>(`/api/invoices/${invoiceId}`);
-      setReportModalData({ data: full, focusTestId });
+      setReportModalData({ data: full, focusTestId, printMode });
     } catch {
       // ignore
     }
@@ -1179,7 +1187,7 @@ export default function App() {
             <LabResultsView
               settings={settings}
               targetPatient={labTargetPatient}
-              onOpenReport={(invId, testId) => handleOpenReport(invId, testId)}
+              onOpenReport={(invId, testId, printMode) => handleOpenReport(invId, testId, printMode)}
             />
           )}
 
@@ -1229,6 +1237,7 @@ export default function App() {
       <ReportPrintModal
         data={reportModalData?.data || null}
         focusTestId={reportModalData?.focusTestId}
+        initialPrintMode={reportModalData?.printMode}
         settings={settings}
         publicBaseUrl={systemInfo.publicBaseUrl}
         portalMode={false}

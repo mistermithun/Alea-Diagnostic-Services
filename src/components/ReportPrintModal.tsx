@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Download, FolderOpen, Layers, Printer, ShieldCheck, X } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { Check, Download, FolderOpen, Layers, Printer, ReceiptText, ShieldCheck, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import {
   buildPatientReportQrUrl,
@@ -15,12 +16,14 @@ import {
   getOrderedCbcRows,
   getOrderedUrineRows,
   getPageTypographyProfile,
+  isCbcTest,
+  isUrineReTest,
   planReportPages,
   resolveReportSignatures,
   type ReportPagePlan,
 } from '../lib/reportLayout.ts';
 import { exportDiagnosticReportPdf } from '../lib/reportPdf.ts';
-import type { FullInvoice, InvoiceTestItem, LabSettings } from '../types.ts';
+import type { FullInvoice, InvoiceTestItem, LabSettings, TestResultRow } from '../types.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 
 interface ReportPrintModalProps {
@@ -89,6 +92,7 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
 }) => {
   const [selectedTestIds, setSelectedTestIds] = useState<number[]>([]);
   const [blankConsultantOverride, setBlankConsultantOverride] = useState<boolean>(false);
+  const [printMode, setPrintMode] = useState<'a4' | 'pos80'>('a4');
   const [qrSvgDataUrl, setQrSvgDataUrl] = useState<string>('');
   const [exportingPdf, setExportingPdf] = useState<boolean>(false);
   const [pdfNotice, setPdfNotice] = useState<string>('');
@@ -99,6 +103,7 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
 
   useEffect(() => {
     setPdfNotice('');
+    setPrintMode('a4');
     if (!data) {
       setSelectedTestIds([]);
       setBlankConsultantOverride(false);
@@ -200,6 +205,7 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
 
   const handlePrintReport = () => {
     if (selectedTests.length === 0) return;
+    flushSync(() => setPrintMode('a4'));
     const prevTitle = document.title;
     const safeName = (invoice.patient_name || 'Patient').replace(/[^a-zA-Z0-9_-]+/g, '_');
     document.title = `${invoice.invoice_no}_${safeName}_Report`;
@@ -207,6 +213,20 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
     setTimeout(() => {
       document.title = prevTitle;
     }, 1000);
+  };
+
+  const handlePos80Print = () => {
+    if (selectedTests.length === 0) return;
+    flushSync(() => setPrintMode('pos80'));
+    const prevTitle = document.title;
+    const safeName = (invoice.patient_name || 'Patient').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    document.title = `${invoice.invoice_no}_${safeName}_POS_Report`;
+    const restoreAfterPrint = () => {
+      document.title = prevTitle;
+      setPrintMode('a4');
+    };
+    window.addEventListener('afterprint', restoreAfterPrint, { once: true });
+    window.print();
   };
 
   const handleDownloadPdf = async () => {
@@ -247,13 +267,28 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
           : 'print-modal-root fixed inset-0 z-50 bg-white overflow-y-auto px-3 py-4 sm:p-6 flex flex-col items-center'
       }
     >
-      {/* Keep @page margin: 0 so desktop browsers never print auto-generated URLs, dates, or titles */}
-      <style>{`@media print { @page { size: A4 portrait; margin: 0; } }`}</style>
+      {/* Keep @page rule synchronized with active print format (A4 vs 80mm thermal POS) */}
+      <style>
+        {printMode === 'pos80'
+          ? '@media print { @page { size: 80mm auto; margin: 4mm; } }'
+          : '@media print { @page { size: A4 portrait; margin: 0; } }'}
+      </style>
       {/* Print Controls Toolbar (Hidden on Paper) */}
       <div className="w-full max-w-4xl bg-slate-50/80 border border-slate-200 rounded-xl px-4 py-3 mb-4 space-y-2.5 no-print">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs font-semibold text-brand-navy">
-            {portalMode ? (
+            {printMode === 'pos80' ? (
+              <span className="inline-flex items-center gap-2 text-brand-navy">
+                <span>80mm Thermal POS Report Layout</span>
+                <button
+                  type="button"
+                  onClick={() => setPrintMode('a4')}
+                  className="px-2 py-0.5 text-[11px] font-semibold bg-white border border-slate-300 rounded hover:bg-slate-100 cursor-pointer"
+                >
+                  Back to A4 View
+                </button>
+              </span>
+            ) : portalMode ? (
               <span className="inline-flex items-center gap-1.5 text-brand-navy">
                 <ShieldCheck className="w-4 h-4 text-brand-cyan" />
                 Verified Digital Pathology Report · Smart Multi-Test A4 PDF Ready
@@ -310,6 +345,15 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
                     selectedTests.length === 1 ? 'Test' : 'Tests'
                   })`
                 : 'Print Report'}
+            </button>
+            <button
+              type="button"
+              disabled={selectedTests.length === 0}
+              onClick={handlePos80Print}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-brand-navy bg-white border border-brand-navy/35 rounded-lg hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ReceiptText className="w-4 h-4 text-brand-cyan" />
+              80mm POS Print
             </button>
             {!inlinePageMode && (
               <button
@@ -427,10 +471,132 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
         </div>
       )}
 
-      {/* Multi-Page Clean White A4 Sheets — Continuous Flow, Repeating Header, In-Flow Bottom Signature Footer */}
-      <div className="w-full flex flex-col items-center gap-6 print:block print:gap-0">
-        {plannedPages.map((plan) => {
-          const tableTypography = getPageTypography(plan);
+      {/* Minimalist 80mm Thermal POS Report Layout (Rendered when 80mm POS Print is active) */}
+      {printMode === 'pos80' && selectedTests.length > 0 ? (
+        <div className="w-full flex justify-center print:block">
+          <article className="w-[80mm] max-w-full bg-white border border-slate-300 rounded-lg p-[4mm] text-black font-sans print-pure-black print-thermal-report">
+            {/* Diagnostic Center Name */}
+            <header className="text-center border-b border-black pb-1.5">
+              <h1 className="text-[13px] font-bold uppercase tracking-tight leading-tight text-black">
+                {settings.lab_name}
+              </h1>
+            </header>
+
+            {/* Essential Patient & Report Info */}
+            <section className="py-1.5 border-b border-dashed border-black text-[10.5px] leading-snug space-y-0.5">
+              <div className="flex justify-between gap-2">
+                <span className="font-semibold shrink-0">Patient:</span>
+                <span className="font-bold text-right break-words">{invoice.patient_name}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="font-semibold shrink-0">Age:</span>
+                <span className="tabular-nums text-right">
+                  {formatAge(invoice.age_years, invoice.age_months, invoice.age_days)} / {invoice.gender}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="font-semibold shrink-0">Referred By:</span>
+                <span className="text-right break-words">{invoice.doctor_name || 'Self'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="font-semibold shrink-0">Report Date:</span>
+                <span className="font-mono tabular-nums text-right">
+                  {formatDateTime(primaryReportedAt)}
+                </span>
+              </div>
+            </section>
+
+            {/* Test Results */}
+            <section className="py-1.5 space-y-2.5">
+              {selectedTests.map((test) => {
+                const isCbc = isCbcTest(test);
+                const isUrine = isUrineReTest(test);
+                const orderedRows: Array<{ row: TestResultRow; section?: string }> = isCbc
+                  ? getOrderedCbcRows(test.results || [])
+                  : isUrine
+                  ? getOrderedUrineRows(test.results || [])
+                  : deduplicateTestResults(test.results || []).map((row) => ({
+                      row,
+                      section: undefined,
+                    }));
+                let lastSection: string | undefined;
+
+                return (
+                  <div key={test.id} className="space-y-1">
+                    <div className="text-[11px] font-bold uppercase tracking-tight border-b border-black pb-0.5 text-black">
+                      {test.test_name}
+                    </div>
+                    <div className="divide-y divide-dotted divide-black/40">
+                      {orderedRows.map(({ row: r, section }) => {
+                        const showSection = Boolean(section && section !== lastSection);
+                        if (section) lastSection = section;
+                        const displayVal = isCbc
+                          ? formatNumericResultDisplay(r.result_value, r.parameter_name)
+                          : r.result_value || 'Pending';
+                        const isAbnormal =
+                          r.flag && r.flag !== 'Normal' && (r.result_value || '').trim() !== '';
+                        const unitText = r.result_value && r.unit ? r.unit : '';
+                        const normalText =
+                          isCbc || isUrine
+                            ? r.normal_text || r.reference_range_text || ''
+                            : r.reference_range_text || r.normal_text || '';
+                        const rowKey = `${r.id}-${getCanonicalParameterKey(r.parameter_name)}`;
+
+                        return (
+                          <React.Fragment key={rowKey}>
+                            {showSection && (
+                              <div className="pt-1 pb-0.5 text-[9.5px] font-bold uppercase tracking-wide text-black border-b border-black/50">
+                                {section}
+                              </div>
+                            )}
+                            <div className="py-1 print-row-avoid">
+                              <div className="flex items-baseline justify-between gap-2 text-[10.5px] leading-tight">
+                                <span className="font-medium text-black break-words min-w-0">
+                                  {r.parameter_name}
+                                </span>
+                                <span className="font-bold tabular-nums text-black shrink-0 text-right">
+                                  {displayVal}
+                                  {unitText ? (
+                                    <span className="ml-1 font-normal text-[9.5px]">{unitText}</span>
+                                  ) : null}
+                                  {isAbnormal ? ' *' : ''}
+                                </span>
+                              </div>
+                              {normalText && normalText !== '—' && (
+                                <div className="text-[9px] text-black leading-tight tabular-nums whitespace-pre-line pl-1 mt-0.5">
+                                  Normal: {normalText}
+                                </div>
+                              )}
+                            </div>
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+
+            {/* Bottom QR Code */}
+            {qrSvgDataUrl && (
+              <footer className="mt-2 pt-2 border-t border-dashed border-black flex flex-col items-center justify-center text-center print-keep-intact">
+                <img
+                  src={qrSvgDataUrl}
+                  alt={`QR Code for ${invoice.patient_uid}`}
+                  className="w-[82px] h-[82px] block"
+                />
+                <span className="mt-1 text-[9.5px] font-bold uppercase tracking-wider text-black">
+                  SCAN FOR REPORT
+                </span>
+              </footer>
+            )}
+          </article>
+        </div>
+      ) : (
+        /* Multi-Page Clean White A4 Sheets — Continuous Flow, Repeating Header, In-Flow Bottom Signature Footer */
+        <div className="w-full flex flex-col items-center gap-6 print:block print:gap-0">
+          {plannedPages.map((plan) => {
+            const tableTypography = getPageTypography(plan);
 
           return (
             <section
@@ -1134,7 +1300,8 @@ export const ReportPrintModal: React.FC<ReportPrintModalProps> = ({
             </section>
           );
         })}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

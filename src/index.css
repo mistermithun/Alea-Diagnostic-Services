@@ -299,6 +299,21 @@
     font-size: 11px !important;
   }
 
+  .print-thermal-report {
+    width: 72mm !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10.5px !important;
+    line-height: 1.3 !important;
+    box-sizing: border-box !important;
+  }
+
   .page-break-avoid,
   .print-row-avoid,
   .print-layout-table tr {

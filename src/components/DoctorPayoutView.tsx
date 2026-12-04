@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   CalendarCheck2,
   CheckCircle2,
   Printer,
+  ReceiptText,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { apiFetch, formatBDT, formatDateTime, getMonthStartISO, getTodayISO } from '../lib/api.ts';
+import {
+  apiFetch,
+  formatBDT,
+  formatDateTime,
+  getBangladeshNowIso,
+  getMonthStartISO,
+  getTodayISO,
+} from '../lib/api.ts';
 import { resolveInvoiceDiscountBreakdown } from '../../shared/discountMath.ts';
 import type {
   Doctor,
@@ -67,6 +76,7 @@ export const DoctorPayoutView: React.FC<DoctorPayoutViewProps> = ({
     Record<number, { type: 'percent' | 'flat'; value: string }>
   >({});
   const [savingOverride, setSavingOverride] = useState(false);
+  const [printMode, setPrintMode] = useState<'a4' | 'pos80'>('a4');
 
   const fetchStatement = useCallback(
     async (
@@ -396,6 +406,22 @@ export const DoctorPayoutView: React.FC<DoctorPayoutViewProps> = ({
     };
   }, [statement]);
 
+  const handlePrintStatement = () => {
+    if (!statement) return;
+    flushSync(() => setPrintMode('a4'));
+    window.print();
+  };
+
+  const handlePos80Print = () => {
+    if (!statement) return;
+    flushSync(() => setPrintMode('pos80'));
+    const restoreAfterPrint = () => {
+      setPrintMode('a4');
+    };
+    window.addEventListener('afterprint', restoreAfterPrint, { once: true });
+    window.print();
+  };
+
   return (
     <div className="space-y-6 print:space-y-0">
       {/* Screen Header & Controls (hidden on print) */}
@@ -432,8 +458,8 @@ export const DoctorPayoutView: React.FC<DoctorPayoutViewProps> = ({
 
         {/* Doctor Selector & Date Range Toolbar */}
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
-            <div className="lg:col-span-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-end">
+            <div className="lg:col-span-4">
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
                   Select Referring Doctor
@@ -474,7 +500,7 @@ export const DoctorPayoutView: React.FC<DoctorPayoutViewProps> = ({
                 type="date"
                 value={fromDate}
                 onChange={(e) => handleDateRangeChange(e.target.value, toDate)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full px-2.5 py-2 text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
@@ -484,27 +510,36 @@ export const DoctorPayoutView: React.FC<DoctorPayoutViewProps> = ({
                 type="date"
                 value={toDate}
                 onChange={(e) => handleDateRangeChange(fromDate, e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full px-2.5 py-2 text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
-            <div className="lg:col-span-3 flex flex-wrap items-center gap-2">
+            <div className="lg:col-span-4 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={loadingDocs || loadingStmt || !fromDate || !toDate}
                 onClick={() => loadDoctorsAndStatement(fromDate, toDate)}
-                className="px-4 py-2 text-sm font-semibold text-white bg-brand-cyan rounded-lg hover:bg-brand-cyan-dark disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                className="px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-brand-cyan rounded-lg hover:bg-brand-cyan-dark disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
                 {loadingDocs || loadingStmt ? 'Loading...' : 'Apply Filter'}
               </button>
               <button
                 type="button"
                 disabled={!statement}
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-brand-navy rounded-lg hover:bg-brand-navy-dark disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                onClick={handlePrintStatement}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-brand-navy rounded-lg hover:bg-brand-navy-dark disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
                 Print Statement
+              </button>
+              <button
+                type="button"
+                disabled={!statement}
+                onClick={handlePos80Print}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-brand-navy bg-white border border-brand-navy/35 rounded-lg hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              >
+                <ReceiptText className="w-4 h-4 text-brand-cyan" />
+                80mm POS Print
               </button>
             </div>
           </div>
@@ -710,11 +745,101 @@ export const DoctorPayoutView: React.FC<DoctorPayoutViewProps> = ({
         )}
       </div>
 
-      {/* Printable Doctor Commission Statement Sheet (Compact & Secret A4 Layout) */}
+      {/* Printable Doctor Commission Statement Sheet (A4 or Confidential 80mm Thermal Slip) */}
       {statement && (
         <>
-          <style>{'@media print { @page { size: A4 portrait; margin: 5mm; } }'}</style>
-          <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-sm print-statement-sheet print-pure-black text-slate-900 print:mt-0 print:p-0 print:border-0 print:rounded-none print:shadow-none">
+          <style>
+            {printMode === 'pos80'
+              ? '@media print { @page { size: 80mm auto; margin: 4mm; } }'
+              : '@media print { @page { size: A4 portrait; margin: 5mm; } }'}
+          </style>
+
+          {printMode === 'pos80' ? (
+            <div className="w-full flex flex-col items-center gap-3 print:block">
+              <div className="no-print flex items-center gap-3 px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-brand-navy">
+                <span>80mm Thermal Commission Slip Preview</span>
+                <button
+                  type="button"
+                  onClick={() => setPrintMode('a4')}
+                  className="px-2.5 py-1 bg-white border border-slate-300 rounded hover:bg-slate-50 cursor-pointer"
+                >
+                  Back to A4 Statement
+                </button>
+              </div>
+
+              <article className="w-[80mm] max-w-full bg-white border border-slate-300 rounded-lg p-[4mm] text-black font-sans print-pure-black print-thermal-report">
+                {/* Confidential Top Header: Doctor Name, Print Date, and Last Settled Date only (no lab branding) */}
+                <header className="border-b border-black pb-1.5 space-y-0.5">
+                  <div className="text-[12px] font-bold leading-tight text-black">
+                    {statement.doctor.name}
+                  </div>
+                  <div className="text-[9.5px] font-mono tabular-nums text-black">
+                    Print Date: {formatDateTime(getBangladeshNowIso())}
+                  </div>
+                  {statement.doctor.last_commission_paid_up_to && (
+                    <div className="text-[9.5px] font-mono tabular-nums text-black">
+                      Last Settled: {statement.doctor.last_commission_paid_up_to}
+                    </div>
+                  )}
+                </header>
+
+                {/* Referral Rows */}
+                <section className="divide-y divide-dashed divide-black py-1">
+                  {statement.referrals.length === 0 ? (
+                    <div className="py-4 text-center text-[10px] text-black">
+                      No matching patient referrals in {statement.from} to {statement.to}.
+                    </div>
+                  ) : (
+                    statement.referrals.map((r) => {
+                      const bd = resolveInvoiceDiscountBreakdown(r);
+                      const hasDoctorLess = bd.doctorLessPercent > 0 || bd.doctorLessAmount > 0;
+                      return (
+                        <div key={r.id} className="py-1.5 space-y-0.5 print-row-avoid text-black">
+                          <div className="flex items-baseline justify-between gap-2 text-[10.5px] font-mono tabular-nums">
+                            <span className="font-bold">{r.invoice_no}</span>
+                            <span className="font-bold shrink-0">
+                              Comm: {formatBDT(r.commission_amount)}
+                            </span>
+                          </div>
+                          <div className="text-[10.5px] font-semibold leading-tight break-words">
+                            {r.patient_name}
+                          </div>
+                          <div className="text-[9.5px] leading-snug break-words">
+                            Tests: {r.test_names}
+                          </div>
+                          <div className="text-[9.5px] font-mono tabular-nums">
+                            Dr Less:{' '}
+                            {hasDoctorLess
+                              ? `${bd.doctorLessPercent}% (${formatBDT(bd.doctorLessAmount)})`
+                              : '0%'}
+                          </div>
+                          <div className="flex items-baseline justify-between gap-2 text-[9.5px] font-mono tabular-nums">
+                            <span>Net: {formatBDT(r.net_total)}</span>
+                            <span>Paid: {formatBDT(r.paid_amount)}</span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </section>
+
+                {/* Concise Summary */}
+                <footer className="border-t-2 border-black pt-1.5 mt-1 space-y-0.5 text-[10px] font-mono tabular-nums text-black print-keep-intact">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span>Net / Paid Collected:</span>
+                    <span className="font-semibold text-right">
+                      {formatBDT(statement.totals.totalNet)} / {formatBDT(statement.totals.totalPaid)}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2 text-[11px] font-bold pt-0.5 border-t border-dotted border-black">
+                    <span>Total Doctor Comm.:</span>
+                    <span className="text-right">{formatBDT(statement.totals.totalCommission)}</span>
+                  </div>
+                </footer>
+              </article>
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-sm print-statement-sheet print-pure-black text-slate-900 print:mt-0 print:p-0 print:border-0 print:rounded-none print:shadow-none">
             {/* Compact Secret Header: Doctor Name, Period, Last Settled Date only */}
             <div className="border-b border-slate-300 pb-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 print:pb-1.5">
               <div className="font-bold text-slate-900 text-base print:text-sm leading-tight">
@@ -888,7 +1013,8 @@ export const DoctorPayoutView: React.FC<DoctorPayoutViewProps> = ({
                 </tfoot>
               </table>
             </div>
-          </div>
+            </div>
+          )}
         </>
       )}
 

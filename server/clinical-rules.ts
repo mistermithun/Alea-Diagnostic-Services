@@ -91,6 +91,9 @@ export function computeInvoiceCommission(params: {
   tests: Array<{ test_id: number; price: number }>;
   subtotal: number;
   netTotal: number;
+  paidAmount?: number;
+  doctorLessPercent?: number;
+  applyNewInvoiceRule?: boolean;
   hasDoctor: boolean;
   doctorCommissionPct: number;
   commissionMode?: 'doctor_default' | 'custom_invoice' | 'custom_per_test';
@@ -197,7 +200,50 @@ export function computeInvoiceCommission(params: {
     };
   }
 
-  // doctor_default
+  // doctor_default — new rule applies only to newly created invoices when applyNewInvoiceRule is enabled
+  if (params.applyNewInvoiceRule) {
+    const docLessPct = Math.max(0, roundCurrency(Number(params.doctorLessPercent || 0)));
+    const paidAmt = Math.max(0, roundCurrency(Number(params.paidAmount ?? params.netTotal)));
+
+    if (docLessPct > 0) {
+      const effectiveRate = Math.max(0, roundCurrency(docDefaultPct - docLessPct));
+      const amt = roundCurrency((params.subtotal * effectiveRate) / 100);
+      for (const t of params.tests) {
+        const testGross = Number(t.price || 0);
+        perTestMap.set(t.test_id, {
+          commission_type: 'percent',
+          commission_value: effectiveRate,
+          commission_amount: roundCurrency((testGross * effectiveRate) / 100),
+        });
+      }
+      return {
+        invoiceCommissionType: 'percent',
+        invoiceCommissionValue: effectiveRate,
+        invoiceCommissionPct: effectiveRate,
+        invoiceCommissionAmount: amt,
+        perTestMap,
+      };
+    }
+
+    const amt = roundCurrency((paidAmt * docDefaultPct) / 100);
+    for (const t of params.tests) {
+      const testPaidShare = params.subtotal > 0 ? (Number(t.price) / params.subtotal) * paidAmt : 0;
+      perTestMap.set(t.test_id, {
+        commission_type: 'percent',
+        commission_value: docDefaultPct,
+        commission_amount: roundCurrency((testPaidShare * docDefaultPct) / 100),
+      });
+    }
+    return {
+      invoiceCommissionType: 'percent',
+      invoiceCommissionValue: docDefaultPct,
+      invoiceCommissionPct: docDefaultPct,
+      invoiceCommissionAmount: amt,
+      perTestMap,
+    };
+  }
+
+  // Legacy default for existing/historical invoices
   const amt = roundCurrency((params.netTotal * docDefaultPct) / 100);
   for (const t of params.tests) {
     const testNetShare = params.subtotal > 0 ? (Number(t.price) / params.subtotal) * params.netTotal : 0;

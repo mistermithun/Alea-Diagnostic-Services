@@ -222,7 +222,12 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
       const amt = Math.round(((netTotal * val) / 100) * 100) / 100;
       return { amount: amt, effectivePct: val };
     }
-    const amt = Math.round(((netTotal * doctorDefaultPct) / 100) * 100) / 100;
+    if (appliedDoctorLessPct > 0) {
+      const effectiveRate = Math.max(0, Math.round((doctorDefaultPct - appliedDoctorLessPct) * 100) / 100);
+      const amt = Math.round(((subtotal * effectiveRate) / 100) * 100) / 100;
+      return { amount: amt, effectivePct: effectiveRate };
+    }
+    const amt = Math.round(((effectivePaid * doctorDefaultPct) / 100) * 100) / 100;
     return { amount: amt, effectivePct: doctorDefaultPct };
   }, [
     selectedDoctorId,
@@ -234,6 +239,8 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
     subtotal,
     netTotal,
     doctorDefaultPct,
+    appliedDoctorLessPct,
+    effectivePaid,
   ]);
 
   const filteredDoctors = useMemo(() => {

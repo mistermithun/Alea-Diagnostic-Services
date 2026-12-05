@@ -325,6 +325,8 @@ function computeOfflineCommission(params: {
   tests: Array<{ test_id: number; price: number }>;
   subtotal: number;
   netTotal: number;
+  paidAmount?: number;
+  doctorLessPercent?: number;
   hasDoctor: boolean;
   doctorCommissionPct: number;
   commissionMode?: 'doctor_default' | 'custom_invoice' | 'custom_per_test';
@@ -405,13 +407,36 @@ function computeOfflineCommission(params: {
     };
   }
 
-  const amt = roundCurrency((params.netTotal * docDefaultPct) / 100);
+  const docLessPct = Math.max(0, roundCurrency(Number(params.doctorLessPercent || 0)));
+  const paidAmt = Math.max(0, roundCurrency(Number(params.paidAmount ?? params.netTotal)));
+
+  if (docLessPct > 0) {
+    const effectiveRate = Math.max(0, roundCurrency(docDefaultPct - docLessPct));
+    const amt = roundCurrency((params.subtotal * effectiveRate) / 100);
+    for (const t of params.tests) {
+      const testGross = Number(t.price || 0);
+      perTestMap.set(t.test_id, {
+        commission_type: 'percent',
+        commission_value: effectiveRate,
+        commission_amount: roundCurrency((testGross * effectiveRate) / 100),
+      });
+    }
+    return {
+      invoiceCommissionType: 'percent' as const,
+      invoiceCommissionValue: effectiveRate,
+      invoiceCommissionPct: effectiveRate,
+      invoiceCommissionAmount: amt,
+      perTestMap,
+    };
+  }
+
+  const amt = roundCurrency((paidAmt * docDefaultPct) / 100);
   for (const t of params.tests) {
-    const testNetShare = params.subtotal > 0 ? (Number(t.price) / params.subtotal) * params.netTotal : 0;
+    const testPaidShare = params.subtotal > 0 ? (Number(t.price) / params.subtotal) * paidAmt : 0;
     perTestMap.set(t.test_id, {
       commission_type: 'percent',
       commission_value: docDefaultPct,
-      commission_amount: roundCurrency((testNetShare * docDefaultPct) / 100),
+      commission_amount: roundCurrency((testPaidShare * docDefaultPct) / 100),
     });
   }
   return {
@@ -1192,6 +1217,8 @@ async function applyAndQueueOfflineMutation<T>(
       tests: selectedTests.map((t) => ({ test_id: t.id, price: Number(t.price || 0) })),
       subtotal,
       netTotal,
+      paidAmount: paid,
+      doctorLessPercent: disc.doctorLessPercent,
       hasDoctor: Boolean(doc),
       doctorCommissionPct: Number(doc?.commission_pct || 0),
       commissionMode: payload.commissionMode,

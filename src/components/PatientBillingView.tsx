@@ -3,7 +3,10 @@ import { Check, CreditCard, Edit3, FileText, Plus, Printer, Search, ShieldCheck,
 import { apiFetch, formatAge, formatBDT, formatDateTime } from '../lib/api.ts';
 import { broadcastPatientsUpdated } from '../lib/liveSync.ts';
 import { OFFLINE_SYNCED_EVENT } from '../lib/offlineEngine.ts';
-import { computeSequentialDiscounts } from '../../shared/discountMath.ts';
+import {
+  computeSequentialDiscounts,
+  roundDoctorCommissionTens,
+} from '../../shared/discountMath.ts';
 import type { DiagnosticTest, Doctor, InvoiceSummary, LabSettings, PatientProfile, TestCategory } from '../types.ts';
 import { AdminAdjustBillModal } from './AdminAdjustBillModal.tsx';
 import { DeletePatientConfirmModal } from './DeletePatientConfirmModal.tsx';
@@ -208,7 +211,7 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
         const netShare = subtotal > 0 ? (Number(t.price) / subtotal) * netTotal : 0;
         total += tType === 'flat' ? tVal : Math.round(((netShare * tVal) / 100) * 100) / 100;
       }
-      const amt = Math.round(total * 100) / 100;
+      const amt = roundDoctorCommissionTens(total);
       const pct = netTotal > 0 ? Math.round(((amt / netTotal) * 100) * 100) / 100 : 0;
       return { amount: amt, effectivePct: pct };
     }
@@ -219,15 +222,15 @@ export const PatientBillingView: React.FC<PatientBillingViewProps> = ({
         const pct = netTotal > 0 ? Math.round(((amt / netTotal) * 100) * 100) / 100 : 0;
         return { amount: amt, effectivePct: pct };
       }
-      const amt = Math.round(((netTotal * val) / 100) * 100) / 100;
+      const amt = roundDoctorCommissionTens((netTotal * val) / 100);
       return { amount: amt, effectivePct: val };
     }
     if (appliedDoctorLessPct > 0) {
       const effectiveRate = Math.max(0, Math.round((doctorDefaultPct - appliedDoctorLessPct) * 100) / 100);
-      const amt = Math.round(((subtotal * effectiveRate) / 100) * 100) / 100;
+      const amt = roundDoctorCommissionTens((subtotal * effectiveRate) / 100);
       return { amount: amt, effectivePct: effectiveRate };
     }
-    const amt = Math.round(((effectivePaid * doctorDefaultPct) / 100) * 100) / 100;
+    const amt = roundDoctorCommissionTens((effectivePaid * doctorDefaultPct) / 100);
     return { amount: amt, effectivePct: doctorDefaultPct };
   }, [
     selectedDoctorId,

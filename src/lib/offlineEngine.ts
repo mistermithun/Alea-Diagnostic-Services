@@ -36,6 +36,7 @@ import { selectFefoReagentBatchesForTest } from '../../shared/reagentMatcher.ts'
 import {
   computeSequentialDiscounts,
   resolveInvoiceDiscountBreakdown,
+  roundDoctorCommissionTens,
 } from '../../shared/discountMath.ts';
 import {
   enqueueSyncMutation,
@@ -373,7 +374,7 @@ function computeOfflineCommission(params: {
         commission_amount: tAmt,
       });
     }
-    const totalAmt = roundCurrency(sumAmt);
+    const totalAmt = roundDoctorCommissionTens(sumAmt);
     const effectivePct = params.netTotal > 0 ? roundCurrency((totalAmt / params.netTotal) * 100) : 0;
     return {
       invoiceCommissionType: 'per_test' as const,
@@ -387,7 +388,8 @@ function computeOfflineCommission(params: {
   if (mode === 'custom_invoice') {
     const cType: 'percent' | 'flat' = params.commissionType === 'flat' ? 'flat' : 'percent';
     const cVal = Math.max(0, roundCurrency(Number(params.commissionValue || 0)));
-    const amt = cType === 'flat' ? cVal : roundCurrency((params.netTotal * cVal) / 100);
+    const amt =
+      cType === 'flat' ? cVal : roundDoctorCommissionTens((params.netTotal * cVal) / 100);
     const effectivePct =
       cType === 'percent' ? cVal : params.netTotal > 0 ? roundCurrency((amt / params.netTotal) * 100) : 0;
     for (const t of params.tests) {
@@ -412,13 +414,13 @@ function computeOfflineCommission(params: {
 
   if (docLessPct > 0) {
     const effectiveRate = Math.max(0, roundCurrency(docDefaultPct - docLessPct));
-    const amt = roundCurrency((params.subtotal * effectiveRate) / 100);
+    const amt = roundDoctorCommissionTens((params.subtotal * effectiveRate) / 100);
     for (const t of params.tests) {
-      const testGross = Number(t.price || 0);
+      const testShare = params.subtotal > 0 ? (Number(t.price || 0) / params.subtotal) * amt : 0;
       perTestMap.set(t.test_id, {
         commission_type: 'percent',
         commission_value: effectiveRate,
-        commission_amount: roundCurrency((testGross * effectiveRate) / 100),
+        commission_amount: roundCurrency(testShare),
       });
     }
     return {
@@ -430,13 +432,13 @@ function computeOfflineCommission(params: {
     };
   }
 
-  const amt = roundCurrency((paidAmt * docDefaultPct) / 100);
+  const amt = roundDoctorCommissionTens((paidAmt * docDefaultPct) / 100);
   for (const t of params.tests) {
-    const testPaidShare = params.subtotal > 0 ? (Number(t.price) / params.subtotal) * paidAmt : 0;
+    const testShare = params.subtotal > 0 ? (Number(t.price || 0) / params.subtotal) * amt : 0;
     perTestMap.set(t.test_id, {
       commission_type: 'percent',
       commission_value: docDefaultPct,
-      commission_amount: roundCurrency((testPaidShare * docDefaultPct) / 100),
+      commission_amount: roundCurrency(testShare),
     });
   }
   return {

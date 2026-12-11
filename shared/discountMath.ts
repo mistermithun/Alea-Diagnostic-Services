@@ -24,6 +24,16 @@ export function roundDiscountCurrency(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+export function roundDoctorCommissionTens(rawVal: number): number {
+  const num = Number(rawVal || 0);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  const roundedInt = Math.round(num);
+  const rem = roundedInt % 10;
+  if (rem >= 1 && rem <= 5) return roundedInt - rem;
+  if (rem >= 6) return roundedInt + (10 - rem);
+  return roundedInt;
+}
+
 export function computeSequentialDiscounts(input: SequentialDiscountInput): SequentialDiscountResult {
   const subtotal = Math.max(0, roundDiscountCurrency(Number(input.subtotal || 0)));
 
